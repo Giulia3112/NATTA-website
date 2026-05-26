@@ -107,6 +107,8 @@ const en = {
     readLess: "Read less ↑",
     addToDashboard: "Add to applications",
     editOpportunity: "Edit opportunity",
+    deleteOpportunity: "Delete opportunity",
+    confirmDelete: "Are you sure you want to delete \"{{title}}\"? This action cannot be undone.",
     hello: "Hello,",
     filters: {
       title: "Filters",
@@ -135,6 +137,8 @@ const en = {
     toast: {
       added: "Opportunity added to your dashboard!",
       error: "Error adding application",
+      deleted: "Opportunity deleted successfully",
+      deleteFailed: "Failed to delete opportunity",
     },
   },
   dashboard: {

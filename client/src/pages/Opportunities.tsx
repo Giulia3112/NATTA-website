@@ -3,7 +3,7 @@ import { trpc } from "@/lib/trpc";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Link, useLocation } from "wouter";
-import { Search, MapPin, Calendar, DollarSign, ExternalLink, Pencil, Plus, X, CheckCircle, SlidersHorizontal } from "lucide-react";
+import { Search, MapPin, Calendar, DollarSign, ExternalLink, Pencil, Plus, Trash2, X, CheckCircle, SlidersHorizontal } from "lucide-react";
 import { useAuth } from "@/_core/hooks/useAuth";
 import AISearch from "@/components/AISearch";
 import { toast } from "sonner";
@@ -59,6 +59,7 @@ export default function Opportunities() {
   const [, navigate] = useLocation();
   const isAdmin = user?.role === 'admin';
   const { t } = useTranslation();
+  const utils = trpc.useUtils();
 
   const createApplicationMutation = trpc.applications.create.useMutation({
     onSuccess: () => {
@@ -70,6 +71,21 @@ export default function Opportunities() {
       toast.error(err.message ?? t("opportunities.toast.error"));
     },
   });
+
+  const deleteOpportunityMutation = trpc.opportunities.delete.useMutation({
+    onSuccess: () => {
+      toast.success(t("opportunities.toast.deleted"));
+      utils.opportunities.list.invalidate();
+    },
+    onError: (err) => {
+      toast.error(err.message ?? t("opportunities.toast.deleteFailed"));
+    },
+  });
+
+  const handleDelete = (opp: { id: number; title: string }) => {
+    if (!confirm(t("opportunities.confirmDelete", { title: opp.title }))) return;
+    deleteOpportunityMutation.mutate(opp.id);
+  };
 
   const handleAddToDashboard = (opp: { id: number; title: string }) => {
     if (!user) {
@@ -249,6 +265,16 @@ export default function Opportunities() {
                               <Pencil className="w-4 h-4 text-blue-500" />
                             </button>
                           </Link>
+                        )}
+                        {isAdmin && (
+                          <button
+                            onClick={() => handleDelete({ id: opp.id, title: opp.title })}
+                            disabled={deleteOpportunityMutation.isPending}
+                            className="p-2 hover:bg-red-50 rounded-lg transition-all duration-300 ease-in-out disabled:opacity-50 disabled:cursor-not-allowed"
+                            title={t("opportunities.deleteOpportunity")}
+                          >
+                            <Trash2 className="w-4 h-4 text-red-500" />
+                          </button>
                         )}
                         <button
                           onClick={() => handleAddToDashboard({ id: opp.id, title: opp.title })}

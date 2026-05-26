@@ -107,6 +107,8 @@ const pt = {
     readLess: "Ler menos ↑",
     addToDashboard: "Adicionar às candidaturas",
     editOpportunity: "Editar oportunidade",
+    deleteOpportunity: "Excluir oportunidade",
+    confirmDelete: "Tem certeza que deseja excluir \"{{title}}\"? Esta ação não pode ser desfeita.",
     hello: "Olá,",
     filters: {
       title: "Filtros",
@@ -135,6 +137,8 @@ const pt = {
     toast: {
       added: "Oportunidade adicionada ao seu dashboard!",
       error: "Erro ao adicionar candidatura",
+      deleted: "Oportunidade excluída com sucesso",
+      deleteFailed: "Falha ao excluir oportunidade",
     },
   },
   dashboard: {
