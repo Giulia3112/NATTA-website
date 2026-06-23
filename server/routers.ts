@@ -17,6 +17,8 @@ import {
   isOpportunitySaved,
   deleteOpportunity
 } from "./db";
+import { notifyNewOpportunity } from "./_core/pushNotifications";
+import { sendPushToTokens } from "./_core/fcm";
 import { mockOpportunities } from "@shared/mockOpportunities";
 
 export const appRouter = router({
@@ -65,6 +67,27 @@ export const appRouter = router({
         };
         
         return stats;
+      }),
+
+    registerDevice: protectedProcedure
+      .input(z.object({
+        fcmToken: z.string().min(1),
+        platform: z.enum(["android", "ios", "web"]),
+      }))
+      .mutation(async ({ ctx, input }) => {
+        const { upsertUserDevice } = await import("./db");
+        await upsertUserDevice(ctx.user.id, input.fcmToken, input.platform);
+        return { success: true } as const;
+      }),
+
+    unregisterDevice: protectedProcedure
+      .input(z.object({
+        fcmToken: z.string().min(1),
+      }))
+      .mutation(async ({ ctx, input }) => {
+        const { removeUserDevice } = await import("./db");
+        await removeUserDevice(ctx.user.id, input.fcmToken);
+        return { success: true } as const;
       }),
   }),
 
@@ -275,30 +298,67 @@ export const appRouter = router({
           throw new Error('Unauthorized: Only admins can send notifications');
         }
         
-        const { notifyOwner } = await import("./_core/notification");
         const opportunity = await getOpportunityById(input.opportunityId);
         
         if (!opportunity) {
           throw new Error('Opportunity not found');
         }
-        
-        // Send notification to each user
-        const results = await Promise.all(
-          input.userIds.map(async (userId) => {
-            const customMessage = input.message || 
-              `New opportunity from NATTA Founder: ${opportunity.title}. Check it out on the platform!`;
-            
-            return await notifyOwner({
-              title: `Early Access: ${opportunity.title}`,
-              content: customMessage,
-            });
-          })
-        );
+
+        const { getFcmTokensForUsers } = await import("./db");
+        const tokens = await getFcmTokensForUsers(input.userIds);
+        const body =
+          input.message ??
+          `New opportunity from NATTA: ${opportunity.title}. Check it out in the app!`;
+
+        const result = await sendPushToTokens(tokens, {
+          title: `Early Access: ${opportunity.title}`,
+          body,
+          data: {
+            type: "new_opportunity",
+            opportunityId: String(opportunity.id),
+          },
+        });
         
         return {
           success: true,
-          sentCount: results.filter(r => r).length,
+          sentCount: result.sent,
+          failedCount: result.failed,
           totalUsers: input.userIds.length,
+        };
+      }),
+
+    sendPush: protectedProcedure
+      .input(z.object({
+        userIds: z.array(z.number()).optional(),
+        title: z.string().min(1),
+        body: z.string().min(1),
+        opportunityId: z.number().optional(),
+      }))
+      .mutation(async ({ ctx, input }) => {
+        if (ctx.user.role !== 'admin') {
+          throw new Error('Unauthorized: Only admins can send push notifications');
+        }
+
+        const { getAllFcmTokens, getFcmTokensForUsers } = await import("./db");
+        const tokens = input.userIds?.length
+          ? await getFcmTokensForUsers(input.userIds)
+          : await getAllFcmTokens();
+
+        const data: Record<string, string> = { type: "admin_push" };
+        if (input.opportunityId !== undefined) {
+          data.opportunityId = String(input.opportunityId);
+        }
+
+        const result = await sendPushToTokens(tokens, {
+          title: input.title,
+          body: input.body,
+          data,
+        });
+
+        return {
+          success: true,
+          sentCount: result.sent,
+          failedCount: result.failed,
         };
       }),
   }),

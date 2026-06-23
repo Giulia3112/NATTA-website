@@ -2,16 +2,15 @@ import { firebaseAuth } from "@/lib/firebase";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
-import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
+import { Card, CardContent } from "@/components/ui/card";
 import { Separator } from "@/components/ui/separator";
 import {
   GoogleAuthProvider,
   signInWithPopup,
   signInWithEmailAndPassword,
-  createUserWithEmailAndPassword,
 } from "firebase/auth";
 import { useState } from "react";
-import { useLocation } from "wouter";
+import { Link, useLocation } from "wouter";
 import { useAuth } from "@/_core/hooks/useAuth";
 import { Spinner } from "@/components/ui/spinner";
 
@@ -19,25 +18,22 @@ export default function Login() {
   const [, setLocation] = useLocation();
   const { isAuthenticated, loading: authLoading } = useAuth();
 
-  const [mode, setMode] = useState<"signin" | "signup">("signin");
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
-  const [name, setName] = useState("");
   const [error, setError] = useState<string | null>(null);
   const [loading, setLoading] = useState(false);
 
-  // Only redirect after the SERVER confirms authentication
   if (!authLoading && isAuthenticated) {
     setLocation("/dashboard");
     return null;
   }
 
-  const handleGoogleSignIn = async () => {
+  const handleEmailSignIn = async (e: React.FormEvent) => {
+    e.preventDefault();
     setError(null);
     setLoading(true);
     try {
-      const provider = new GoogleAuthProvider();
-      await signInWithPopup(firebaseAuth, provider);
+      await signInWithEmailAndPassword(firebaseAuth, email, password);
       setLocation("/dashboard");
     } catch (err: any) {
       setError(getErrorMessage(err.code));
@@ -46,16 +42,12 @@ export default function Login() {
     }
   };
 
-  const handleEmailAuth = async (e: React.FormEvent) => {
-    e.preventDefault();
+  const handleGoogleSignIn = async () => {
     setError(null);
     setLoading(true);
     try {
-      if (mode === "signin") {
-        await signInWithEmailAndPassword(firebaseAuth, email, password);
-      } else {
-        await createUserWithEmailAndPassword(firebaseAuth, email, password);
-      }
+      const provider = new GoogleAuthProvider();
+      await signInWithPopup(firebaseAuth, provider);
       setLocation("/dashboard");
     } catch (err: any) {
       setError(getErrorMessage(err.code));
@@ -73,65 +65,25 @@ export default function Login() {
   }
 
   return (
-    <div className="min-h-screen flex flex-col items-center justify-center bg-background px-4">
-      <div className="mb-8 text-center">
-        <h1 className="text-3xl font-bold tracking-tight">NATTA</h1>
-        <p className="text-muted-foreground mt-1">
-          Descubra e gerencie suas oportunidades
+    <div className="min-h-screen flex flex-col items-center bg-muted/30 px-4 pt-16">
+      <img src="/natta-logo.png" alt="NATTA" className="h-12 mb-10" />
+
+      <div className="text-center mb-8 w-full max-w-md">
+        <h1 className="text-4xl font-bold tracking-tight">Welcome Back</h1>
+        <p className="text-muted-foreground mt-2 text-base">
+          Sign in to continue to NATTA
         </p>
       </div>
 
-      <Card className="w-full max-w-md">
-        <CardHeader>
-          <CardTitle>
-            {mode === "signin" ? "Entrar na conta" : "Criar conta"}
-          </CardTitle>
-          <CardDescription>
-            {mode === "signin"
-              ? "Acesse sua conta para continuar"
-              : "Crie sua conta gratuitamente"}
-          </CardDescription>
-        </CardHeader>
-
-        <CardContent className="space-y-4">
-          {/* Google Sign-In */}
-          <Button
-            variant="outline"
-            className="w-full gap-2"
-            onClick={handleGoogleSignIn}
-            disabled={loading}
-          >
-            <GoogleIcon />
-            Continuar com Google
-          </Button>
-
-          <div className="flex items-center gap-3">
-            <Separator className="flex-1" />
-            <span className="text-xs text-muted-foreground">ou</span>
-            <Separator className="flex-1" />
-          </div>
-
-          {/* Email / Password form */}
-          <form onSubmit={handleEmailAuth} className="space-y-3">
-            {mode === "signup" && (
-              <div className="space-y-1">
-                <Label htmlFor="name">Nome</Label>
-                <Input
-                  id="name"
-                  placeholder="Seu nome"
-                  value={name}
-                  onChange={e => setName(e.target.value)}
-                  disabled={loading}
-                />
-              </div>
-            )}
-
-            <div className="space-y-1">
-              <Label htmlFor="email">Email</Label>
+      <Card className="w-full max-w-md shadow-sm">
+        <CardContent className="p-6 space-y-5">
+          <form onSubmit={handleEmailSignIn} className="space-y-4">
+            <div className="space-y-2">
+              <Label htmlFor="email" className="font-semibold">Email</Label>
               <Input
                 id="email"
                 type="email"
-                placeholder="seu@email.com"
+                placeholder="Enter your email"
                 value={email}
                 onChange={e => setEmail(e.target.value)}
                 required
@@ -139,12 +91,12 @@ export default function Login() {
               />
             </div>
 
-            <div className="space-y-1">
-              <Label htmlFor="password">Senha</Label>
+            <div className="space-y-2">
+              <Label htmlFor="password" className="font-semibold">Password</Label>
               <Input
                 id="password"
                 type="password"
-                placeholder={mode === "signup" ? "Mínimo 6 caracteres" : "Sua senha"}
+                placeholder="Enter your password"
                 value={password}
                 onChange={e => setPassword(e.target.value)}
                 required
@@ -152,43 +104,50 @@ export default function Login() {
               />
             </div>
 
-            {error && (
-              <p className="text-sm text-destructive">{error}</p>
-            )}
+            <div className="flex justify-end">
+              <Link
+                href="/forgot-password"
+                className="text-sm text-blue-600 font-medium hover:underline"
+              >
+                Forgot Password?
+              </Link>
+            </div>
 
-            <Button type="submit" className="w-full" disabled={loading}>
-              {loading ? (
-                <Spinner className="mr-2 h-4 w-4" />
-              ) : null}
-              {mode === "signin" ? "Entrar" : "Criar conta"}
+            {error && <p className="text-sm text-destructive">{error}</p>}
+
+            <Button
+              type="submit"
+              className="w-full h-12 text-base bg-blue-600 hover:bg-blue-700"
+              disabled={loading}
+            >
+              {loading ? <Spinner className="mr-2 h-4 w-4" /> : null}
+              Sign In
             </Button>
           </form>
 
           <p className="text-center text-sm text-muted-foreground">
-            {mode === "signin" ? (
-              <>
-                Não tem conta?{" "}
-                <button
-                  type="button"
-                  onClick={() => { setMode("signup"); setError(null); }}
-                  className="text-primary font-medium hover:underline"
-                >
-                  Criar conta
-                </button>
-              </>
-            ) : (
-              <>
-                Já tem conta?{" "}
-                <button
-                  type="button"
-                  onClick={() => { setMode("signin"); setError(null); }}
-                  className="text-primary font-medium hover:underline"
-                >
-                  Entrar
-                </button>
-              </>
-            )}
+            Don't have an account?{" "}
+            <Link href="/signup" className="text-blue-600 font-semibold hover:underline">
+              Sign Up
+            </Link>
           </p>
+
+          <div className="flex items-center gap-3">
+            <Separator className="flex-1" />
+            <span className="text-xs text-muted-foreground">or</span>
+            <Separator className="flex-1" />
+          </div>
+
+          <Button
+            type="button"
+            variant="outline"
+            className="w-full gap-2"
+            onClick={handleGoogleSignIn}
+            disabled={loading}
+          >
+            <GoogleIcon />
+            Continue with Google
+          </Button>
         </CardContent>
       </Card>
     </div>
@@ -211,20 +170,16 @@ function getErrorMessage(code: string): string {
     case "auth/user-not-found":
     case "auth/wrong-password":
     case "auth/invalid-credential":
-      return "Email ou senha incorretos.";
-    case "auth/email-already-in-use":
-      return "Este email já está cadastrado.";
-    case "auth/weak-password":
-      return "A senha deve ter pelo menos 6 caracteres.";
+      return "Incorrect email or password.";
     case "auth/invalid-email":
-      return "Email inválido.";
+      return "Invalid email.";
     case "auth/too-many-requests":
-      return "Muitas tentativas. Tente novamente mais tarde.";
+      return "Too many attempts. Try again later.";
     case "auth/popup-closed-by-user":
-      return "Login cancelado.";
+      return "Sign-in cancelled.";
     case "auth/network-request-failed":
-      return "Erro de conexão. Verifique sua internet.";
+      return "Connection error. Check your internet.";
     default:
-      return "Ocorreu um erro. Tente novamente.";
+      return "An error occurred. Please try again.";
   }
 }

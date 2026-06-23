@@ -6,6 +6,7 @@ import { getDb } from "./db";
 import { opportunities, pendingOpportunities } from "../drizzle/schema";
 import { ENV } from "./_core/env";
 import { eq, and, ilike } from "drizzle-orm";
+import { notifyNewOpportunity } from "./_core/pushNotifications";
 
 const adminProcedure = protectedProcedure.use(({ ctx, next }) => {
   if (ctx.user.role !== "admin") {
@@ -139,7 +140,7 @@ export const scraperRouter = router({
 
       const data = input.edits ?? pending;
 
-      await db.insert(opportunities).values({
+      const [inserted] = await db.insert(opportunities).values({
         title: data.title,
         description: data.description ?? pending.description ?? undefined,
         organizer: data.organizer,
@@ -158,9 +159,17 @@ export const scraperRouter = router({
         fundingAmount: data.fundingAmount ?? pending.fundingAmount ?? undefined,
         applicationLink: data.applicationLink ?? pending.applicationLink ?? undefined,
         isFeatured: false,
-      }).execute();
+      }).returning({ id: opportunities.id }).execute();
 
       await db.update(pendingOpportunities).set({ status: "approved" }).where(eq(pendingOpportunities.id, input.id)).execute();
+
+      if (inserted) {
+        notifyNewOpportunity({
+          id: inserted.id,
+          title: data.title,
+          organizer: data.organizer,
+        }).catch((err) => console.error("[Push] notifyNewOpportunity failed:", err));
+      }
 
       return { success: true, message: "Oportunidade aprovada e adicionada ao banco" };
     }),
@@ -195,7 +204,7 @@ export const scraperRouter = router({
 
     for (const opp of pending) {
       try {
-        await db.insert(opportunities).values({
+        const [inserted] = await db.insert(opportunities).values({
           title: opp.title,
           description: opp.description ?? undefined,
           organizer: opp.organizer,
@@ -214,10 +223,18 @@ export const scraperRouter = router({
           fundingAmount: opp.fundingAmount ?? undefined,
           applicationLink: opp.applicationLink ?? undefined,
           isFeatured: false,
-        }).execute();
+        }).returning({ id: opportunities.id }).execute();
 
         await db.update(pendingOpportunities).set({ status: "approved" }).where(eq(pendingOpportunities.id, opp.id)).execute();
         approved++;
+
+        if (inserted) {
+          notifyNewOpportunity({
+            id: inserted.id,
+            title: opp.title,
+            organizer: opp.organizer,
+          }).catch((err) => console.error("[Push] notifyNewOpportunity failed:", err));
+        }
       } catch (error) {
         errors.push(`Falha em "${opp.title}": ${error}`);
       }
@@ -283,7 +300,7 @@ export const scraperRouter = router({
       const db = await getDb();
       if (!db) throw new TRPCError({ code: "INTERNAL_SERVER_ERROR", message: "Database unavailable" });
 
-      await db.insert(opportunities).values({
+      const [inserted] = await db.insert(opportunities).values({
         title: input.title,
         description: input.description,
         organizer: input.organizer,
@@ -302,7 +319,15 @@ export const scraperRouter = router({
         fundingAmount: input.fundingAmount,
         applicationLink: input.applicationLink,
         isFeatured: false,
-      }).execute();
+      }).returning({ id: opportunities.id }).execute();
+
+      if (inserted) {
+        notifyNewOpportunity({
+          id: inserted.id,
+          title: input.title,
+          organizer: input.organizer,
+        }).catch((err) => console.error("[Push] notifyNewOpportunity failed:", err));
+      }
 
       return { success: true, message: "Oportunidade criada com sucesso" };
     }),

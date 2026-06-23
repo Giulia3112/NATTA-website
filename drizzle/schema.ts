@@ -170,3 +170,14 @@ export const pendingOpportunities = pgTable("pendingOpportunities", {
 
 export type PendingOpportunity = typeof pendingOpportunities.$inferSelect;
 export type InsertPendingOpportunity = typeof pendingOpportunities.$inferInsert;
+
+export const userDevices = pgTable("userDevices", {
+  id: serial("id").primaryKey(),
+  userId: integer("userId").notNull(),
+  fcmToken: text("fcmToken").notNull().unique(),
+  platform: varchar("platform", { length: 8 }).notNull(),
+  lastSeenAt: timestamp("lastSeenAt").defaultNow().notNull(),
+});
+
+export type UserDevice = typeof userDevices.$inferSelect;
+export type InsertUserDevice = typeof userDevices.$inferInsert;

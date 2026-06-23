@@ -6,6 +6,8 @@ import ErrorBoundary from "./components/ErrorBoundary";
 import { ThemeProvider } from "./contexts/ThemeContext";
 import Home from "./pages/Home";
 import Login from "./pages/Login";
+import Signup from "./pages/Signup";
+import ForgotPassword from "./pages/ForgotPassword";
 import AdminScraper from "./pages/AdminScraper";
 import AdminUsers from "./pages/AdminUsers";
 import Opportunities from "./pages/Opportunities";
@@ -23,6 +25,8 @@ function Router() {
     <Switch>
       <Route path={"/"} component={Home} />
       <Route path={"/login"} component={Login} />
+      <Route path={"/signup"} component={Signup} />
+      <Route path={"/forgot-password"} component={ForgotPassword} />
       <Route path={"/opportunities"} component={Opportunities} />
       <Route path={"/opportunities/:id"} component={OpportunityDetail} />
       <Route path={"/saved"} component={SavedOpportunities} />

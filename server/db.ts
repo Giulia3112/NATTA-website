@@ -8,6 +8,7 @@ import {
   opportunities,
   applications,
   savedOpportunities,
+  userDevices,
 } from "../drizzle/schema";
 import { ENV } from "./_core/env";
 
@@ -306,6 +307,72 @@ export async function isOpportunitySaved(userId: number, opportunityId: number) 
     .execute();
 
   return result.length > 0;
+}
+
+export async function upsertUserDevice(
+  userId: number,
+  fcmToken: string,
+  platform: string,
+): Promise<void> {
+  const db = await getDb();
+  if (!db) throw new Error("Database not available");
+
+  await db
+    .insert(userDevices)
+    .values({
+      userId,
+      fcmToken,
+      platform,
+      lastSeenAt: new Date(),
+    })
+    .onConflictDoUpdate({
+      target: userDevices.fcmToken,
+      set: {
+        userId,
+        platform,
+        lastSeenAt: new Date(),
+      },
+    });
+}
+
+export async function removeUserDevice(
+  userId: number,
+  fcmToken: string,
+): Promise<void> {
+  const db = await getDb();
+  if (!db) throw new Error("Database not available");
+
+  await db
+    .delete(userDevices)
+    .where(and(eq(userDevices.userId, userId), eq(userDevices.fcmToken, fcmToken)));
+}
+
+export async function getAllFcmTokens(): Promise<string[]> {
+  const db = await getDb();
+  if (!db) return [];
+
+  const rows = await db
+    .select({ token: userDevices.fcmToken })
+    .from(userDevices)
+    .execute();
+
+  return rows.map((row) => row.token);
+}
+
+export async function getFcmTokensForUsers(userIds: number[]): Promise<string[]> {
+  if (userIds.length === 0) return [];
+
+  const db = await getDb();
+  if (!db) return [];
+
+  const { inArray } = await import("drizzle-orm");
+  const rows = await db
+    .select({ token: userDevices.fcmToken })
+    .from(userDevices)
+    .where(inArray(userDevices.userId, userIds))
+    .execute();
+
+  return rows.map((row) => row.token);
 }
 
 export async function deleteOpportunity(id: number) {

@@ -4,7 +4,7 @@ import type { DecodedIdToken } from "firebase-admin/auth";
 
 let adminApp: admin.app.App | null = null;
 
-function getFirebaseAdmin(): admin.app.App {
+export function getFirebaseAdmin(): admin.app.App {
   if (adminApp) return adminApp;
 
   if (!ENV.firebaseProjectId || !ENV.firebaseClientEmail || !ENV.firebasePrivateKey) {
