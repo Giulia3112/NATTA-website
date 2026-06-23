@@ -1,9 +1,11 @@
 import { Toaster } from "@/components/ui/sonner";
 import { TooltipProvider } from "@/components/ui/tooltip";
 import NotFound from "@/pages/NotFound";
-import { Route, Switch } from "wouter";
+import { Route, Switch, useLocation } from "wouter";
 import ErrorBoundary from "./components/ErrorBoundary";
 import { ThemeProvider } from "./contexts/ThemeContext";
+import LanguageToggle from "./components/LanguageToggle";
+import "./i18n";
 import Home from "./pages/Home";
 import Login from "./pages/Login";
 import Signup from "./pages/Signup";
@@ -17,18 +19,44 @@ import FAQ from "./pages/FAQ";
 import Dashboard from "./pages/Dashboard";
 import Profile from "./pages/Profile";
 import SavedOpportunities from "./pages/SavedOpportunities";
+import Legal from "./pages/Legal";
 import AddOpportunity from "./pages/AddOpportunity";
+import EditOpportunity from "./pages/EditOpportunity";
+import { useAuth } from "./_core/hooks/useAuth";
+
+function ProtectedRoute({ component: Component }: { component: React.ComponentType }) {
+  const { isAuthenticated, loading } = useAuth();
+  const [, navigate] = useLocation();
+
+  if (loading) {
+    return (
+      <div className="min-h-screen flex items-center justify-center">
+        <div className="w-8 h-8 border-4 border-blue-600 border-t-transparent rounded-full animate-spin" />
+      </div>
+    );
+  }
+
+  if (!isAuthenticated) {
+    navigate("/login");
+    return null;
+  }
+
+  return <Component />;
+}
 
 function Router() {
-  // make sure to consider if you need authentication for certain routes
   return (
     <Switch>
       <Route path={"/"} component={Home} />
       <Route path={"/login"} component={Login} />
       <Route path={"/signup"} component={Signup} />
       <Route path={"/forgot-password"} component={ForgotPassword} />
-      <Route path={"/opportunities"} component={Opportunities} />
-      <Route path={"/opportunities/:id"} component={OpportunityDetail} />
+      <Route path={"/opportunities"}>
+        {() => <ProtectedRoute component={Opportunities} />}
+      </Route>
+      <Route path={"/opportunities/:id"}>
+        {() => <ProtectedRoute component={OpportunityDetail} />}
+      </Route>
       <Route path={"/saved"} component={SavedOpportunities} />
       <Route path={"/about"} component={About} />
       <Route path={"/faq"} component={FAQ} />
@@ -37,8 +65,9 @@ function Router() {
       <Route path={"/admin/scraper"} component={AdminScraper} />
       <Route path={"/admin/users"} component={AdminUsers} />
       <Route path={"/admin/add-opportunity"} component={AddOpportunity} />
+      <Route path={"/admin/edit-opportunity/:id"} component={EditOpportunity} />
+      <Route path={"/legal"} component={Legal} />
       <Route path={"/404"} component={NotFound} />
-      {/* Final fallback route */}
       <Route component={NotFound} />
     </Switch>
   );
@@ -59,6 +88,10 @@ function App() {
         <TooltipProvider>
           <Toaster />
           <Router />
+          {/* Floating language toggle — visible on all pages */}
+          <div className="fixed bottom-5 right-5 z-50">
+            <LanguageToggle />
+          </div>
         </TooltipProvider>
       </ThemeProvider>
     </ErrorBoundary>

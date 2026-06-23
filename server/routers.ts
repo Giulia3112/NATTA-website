@@ -1,7 +1,11 @@
 import { systemRouter } from "./_core/systemRouter";
 import { scraperRouter } from "./scraperRouter";
 import { publicProcedure, protectedProcedure, router } from "./_core/trpc";
+import { aiSearchOpportunities } from "./aiSearch";
 import { z } from "zod";
+import { TRPCError } from "@trpc/server";
+import { ENV } from "./_core/env";
+import { sendOpportunityEmailToUser } from "./_core/email";
 import { 
   getOpportunities, 
   getOpportunityById, 
@@ -15,9 +19,10 @@ import {
   saveOpportunity,
   unsaveOpportunity,
   isOpportunitySaved,
-  deleteOpportunity
+  deleteOpportunity,
+  updateOpportunity,
+  getUsersNotifyByIds,
 } from "./db";
-import { notifyNewOpportunity } from "./_core/pushNotifications";
 import { sendPushToTokens } from "./_core/fcm";
 import { mockOpportunities } from "@shared/mockOpportunities";
 
@@ -179,6 +184,42 @@ export const appRouter = router({
         return mockOpportunities.filter(opp => opp.isFeatured);
       }),
 
+    aiSearch: publicProcedure
+      .input(z.object({ query: z.string().min(3).max(500) }))
+      .mutation(async ({ input }) => {
+        return await aiSearchOpportunities(input.query);
+      }),
+
+    update: protectedProcedure
+      .input(z.object({
+        id: z.number(),
+        title: z.string().optional(),
+        description: z.string().nullable().optional(),
+        organizer: z.string().optional(),
+        deadline: z.date().nullable().optional(),
+        opportunityType: z.string().optional(),
+        stage: z.string().optional(),
+        regions: z.array(z.string()).optional(),
+        mode: z.string().optional(),
+        fields: z.array(z.string()).optional(),
+        funding: z.string().optional(),
+        fee: z.string().optional(),
+        requirements: z.string().nullable().optional(),
+        benefits: z.string().nullable().optional(),
+        programStartDate: z.date().nullable().optional(),
+        programEndDate: z.date().nullable().optional(),
+        fundingAmount: z.string().nullable().optional(),
+        applicationLink: z.string().nullable().optional(),
+        isFeatured: z.boolean().optional(),
+      }))
+      .mutation(async ({ ctx, input }) => {
+        if (ctx.user.role !== 'admin') {
+          throw new Error('Unauthorized: Only admins can update opportunities');
+        }
+        const { id, ...data } = input;
+        return await updateOpportunity(id, data);
+      }),
+
     delete: protectedProcedure
       .input(z.number())
       .mutation(async ({ ctx, input }) => {
@@ -199,6 +240,7 @@ export const appRouter = router({
     create: protectedProcedure
       .input(z.object({
         opportunityId: z.number(),
+        status: z.enum(["Considering", "Applied", "In Progress", "Accepted", "Rejected", "One Day"]).optional(),
         notes: z.string().optional(),
         programStartDate: z.date().optional(),
         programEndDate: z.date().optional(),
@@ -207,16 +249,38 @@ export const appRouter = router({
         return await createApplication({
           userId: ctx.user.id,
           opportunityId: input.opportunityId,
+          status: input.status,
           notes: input.notes,
           programStartDate: input.programStartDate,
           programEndDate: input.programEndDate,
         });
       }),
 
+    createCustom: protectedProcedure
+      .input(z.object({
+        customTitle: z.string().min(1),
+        customOrganizer: z.string().optional(),
+        customLink: z.string().url().optional().or(z.literal("")),
+        customDeadline: z.date().optional(),
+        status: z.enum(["Considering", "Applied", "In Progress", "Accepted", "Rejected", "One Day"]).default("Applied"),
+        notes: z.string().optional(),
+      }))
+      .mutation(async ({ input, ctx }) => {
+        return await createApplication({
+          userId: ctx.user.id,
+          customTitle: input.customTitle,
+          customOrganizer: input.customOrganizer,
+          customLink: input.customLink || undefined,
+          customDeadline: input.customDeadline,
+          status: input.status,
+          notes: input.notes,
+        });
+      }),
+
     updateStatus: protectedProcedure
       .input(z.object({
         applicationId: z.number(),
-        status: z.enum(["Applied", "In Progress", "Accepted", "Rejected"]),
+        status: z.enum(["Considering", "Applied", "In Progress", "Accepted", "Rejected", "One Day"]),
       }))
       .mutation(async ({ input, ctx }) => {
         return await updateApplicationStatus(input.applicationId, input.status);
@@ -294,36 +358,87 @@ export const appRouter = router({
         message: z.string().optional(),
       }))
       .mutation(async ({ ctx, input }) => {
-        if (ctx.user.role !== 'admin') {
-          throw new Error('Unauthorized: Only admins can send notifications');
+        if (ctx.user.role !== "admin") {
+          throw new TRPCError({ code: "FORBIDDEN", message: "Only admins can send notifications" });
         }
-        
+        if (!ENV.resendApiKey || !ENV.emailFrom) {
+          throw new TRPCError({
+            code: "PRECONDITION_FAILED",
+            message:
+              "Email is not configured. Add RESEND_API_KEY and EMAIL_FROM to the server environment (Render → Environment). Create an API key at https://resend.com",
+          });
+        }
+
         const opportunity = await getOpportunityById(input.opportunityId);
-        
         if (!opportunity) {
-          throw new Error('Opportunity not found');
+          throw new TRPCError({ code: "NOT_FOUND", message: "Opportunity not found" });
         }
 
-        const { getFcmTokensForUsers } = await import("./db");
-        const tokens = await getFcmTokensForUsers(input.userIds);
-        const body =
-          input.message ??
-          `New opportunity from NATTA: ${opportunity.title}. Check it out in the app!`;
+        const uniqueUserIds = [...new Set(input.userIds)];
+        const recipients = await getUsersNotifyByIds(uniqueUserIds);
+        const byId = new Map(recipients.map((r) => [r.id, r]));
 
-        const result = await sendPushToTokens(tokens, {
-          title: `Early Access: ${opportunity.title}`,
-          body,
-          data: {
-            type: "new_opportunity",
-            opportunityId: String(opportunity.id),
-          },
-        });
-        
+        const customMessage =
+          input.message?.trim() ||
+          `There is a new opportunity on NATTA that may interest you: "${opportunity.title}". Open the link below to read the details.`;
+
+        const errors: string[] = [];
+        let sentCount = 0;
+        let skippedNoEmail = 0;
+
+        for (const userId of uniqueUserIds) {
+          const u = byId.get(userId);
+          if (!u) {
+            errors.push(`User id ${userId} not found`);
+            continue;
+          }
+          const email = u.email?.trim();
+          if (!email) {
+            skippedNoEmail++;
+            continue;
+          }
+
+          const result = await sendOpportunityEmailToUser({
+            to: email,
+            recipientName: u.name,
+            opportunityTitle: opportunity.title,
+            organizer: opportunity.organizer,
+            message: customMessage,
+            opportunityId: opportunity.id,
+            description: opportunity.description,
+            deadline: opportunity.deadline,
+            mode: opportunity.mode,
+            funding: opportunity.funding,
+            fee: opportunity.fee,
+            opportunityType: opportunity.opportunityType,
+            fields: opportunity.fields ?? [],
+            applicationLink: opportunity.applicationLink,
+          });
+
+          if (result.ok) {
+            sentCount++;
+          } else {
+            errors.push(`${email}: ${result.error}`);
+          }
+        }
+
+        if (sentCount === 0) {
+          const detail =
+            skippedNoEmail === uniqueUserIds.length
+              ? "None of the selected users have an email address on file."
+              : errors.join("; ") || "Unknown error";
+          throw new TRPCError({
+            code: "BAD_REQUEST",
+            message: `No emails were sent. ${detail}`,
+          });
+        }
+
         return {
           success: true,
-          sentCount: result.sent,
-          failedCount: result.failed,
-          totalUsers: input.userIds.length,
+          sentCount,
+          totalUsers: uniqueUserIds.length,
+          skippedNoEmail,
+          errors: errors.length ? errors : undefined,
         };
       }),
 

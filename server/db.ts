@@ -1,4 +1,4 @@
-import { eq, and } from "drizzle-orm";
+import { eq, and, inArray, sql } from "drizzle-orm";
 import { drizzle } from "drizzle-orm/postgres-js";
 import postgres from "postgres";
 import {
@@ -108,6 +108,21 @@ export async function getUserByOpenId(openId: string) {
   return result.length > 0 ? result[0] : undefined;
 }
 
+/** For admin email notifications — id, email, display name */
+export async function getUsersNotifyByIds(
+  userIds: number[]
+): Promise<Array<{ id: number; email: string | null; name: string | null }>> {
+  const db = await getDb();
+  if (!db || userIds.length === 0) return [];
+
+  const unique = [...new Set(userIds)];
+  return await db
+    .select({ id: users.id, email: users.email, name: users.name })
+    .from(users)
+    .where(inArray(users.id, unique))
+    .execute();
+}
+
 export async function getOpportunities() {
   const db = await getDb();
   if (!db) return [];
@@ -153,9 +168,10 @@ export async function getUserApplicationsWithDetails(userId: number) {
       appliedAt: applications.appliedAt,
       programStartDate: applications.programStartDate,
       programEndDate: applications.programEndDate,
-      title: opportunities.title,
-      organizer: opportunities.organizer,
-      deadline: opportunities.deadline,
+      customLink: applications.customLink,
+      title: sql<string>`COALESCE(${opportunities.title}, ${applications.customTitle})`,
+      organizer: sql<string>`COALESCE(${opportunities.organizer}, ${applications.customOrganizer})`,
+      deadline: sql<Date | null>`COALESCE(${opportunities.deadline}, ${applications.customDeadline})`,
       opportunityType: opportunities.opportunityType,
     })
     .from(applications)
@@ -180,7 +196,12 @@ export async function getApplicationById(id: number) {
 
 export async function createApplication(data: {
   userId: number;
-  opportunityId: number;
+  opportunityId?: number;
+  customTitle?: string;
+  customOrganizer?: string;
+  customLink?: string;
+  customDeadline?: Date;
+  status?: "Considering" | "Applied" | "In Progress" | "Accepted" | "Rejected" | "One Day";
   notes?: string;
   programStartDate?: Date;
   programEndDate?: Date;
@@ -192,8 +213,12 @@ export async function createApplication(data: {
     .insert(applications)
     .values({
       userId: data.userId,
-      opportunityId: data.opportunityId,
-      status: "Applied",
+      opportunityId: data.opportunityId ?? null,
+      customTitle: data.customTitle,
+      customOrganizer: data.customOrganizer,
+      customLink: data.customLink,
+      customDeadline: data.customDeadline,
+      status: data.status ?? "Applied",
       notes: data.notes,
       programStartDate: data.programStartDate,
       programEndDate: data.programEndDate,
@@ -203,7 +228,7 @@ export async function createApplication(data: {
 
 export async function updateApplicationStatus(
   id: number,
-  status: "Applied" | "In Progress" | "Accepted" | "Rejected"
+  status: "Considering" | "Applied" | "In Progress" | "Accepted" | "Rejected" | "One Day"
 ) {
   const db = await getDb();
   if (!db) throw new Error("Database not available");
@@ -309,6 +334,38 @@ export async function isOpportunitySaved(userId: number, opportunityId: number) 
   return result.length > 0;
 }
 
+export async function updateOpportunity(id: number, data: Partial<{
+  title: string;
+  description: string | null;
+  organizer: string;
+  deadline: Date | null;
+  opportunityType: string;
+  stage: string;
+  regions: string[];
+  mode: string;
+  fields: string[];
+  funding: string;
+  fee: string;
+  requirements: string | null;
+  benefits: string | null;
+  programStartDate: Date | null;
+  programEndDate: Date | null;
+  fundingAmount: string | null;
+  applicationLink: string | null;
+  isFeatured: boolean;
+}>) {
+  const db = await getDb();
+  if (!db) throw new Error("Database not available");
+
+  await db
+    .update(opportunities)
+    .set({ ...data, updatedAt: new Date() } as any)
+    .where(eq(opportunities.id, id))
+    .execute();
+
+  return await getOpportunityById(id);
+}
+
 export async function upsertUserDevice(
   userId: number,
   fcmToken: string,
@@ -365,7 +422,6 @@ export async function getFcmTokensForUsers(userIds: number[]): Promise<string[]>
   const db = await getDb();
   if (!db) return [];
 
-  const { inArray } = await import("drizzle-orm");
   const rows = await db
     .select({ token: userDevices.fcmToken })
     .from(userDevices)

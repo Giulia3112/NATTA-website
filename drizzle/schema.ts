@@ -24,6 +24,8 @@ export const opportunityTypeEnum = pgEnum("opportunityType", [
   "Grant",
   "Conference",
   "Exchange Program",
+  "Course",
+  "Other",
 ]);
 
 export const stageEnum = pgEnum("stage", [
@@ -35,6 +37,7 @@ export const stageEnum = pgEnum("stage", [
   "Revenue",
   "Scale",
   "Multi-stage",
+  "Other",
 ]);
 
 export const modeEnum = pgEnum("mode", ["Online", "In-person", "Hybrid"]);
@@ -50,10 +53,12 @@ export const fundingEnum = pgEnum("funding", [
 export const feeEnum = pgEnum("fee", ["No-fee", "Paid"]);
 
 export const applicationStatusEnum = pgEnum("applicationStatus", [
+  "Considering",
   "Applied",
   "In Progress",
   "Accepted",
   "Rejected",
+  "One Day",
 ]);
 
 // ─── Tables ───────────────────────────────────────────────────────────────────
@@ -82,7 +87,7 @@ export const opportunities = pgTable("opportunities", {
   id: serial("id").primaryKey(),
   title: varchar("title", { length: 255 }).notNull(),
   description: text("description"),
-  organizer: varchar("organizer", { length: 255 }).notNull(),
+  organizer: varchar("organizer", { length: 255 }).notNull().default("Não informado"),
   deadline: timestamp("deadline"),
   opportunityType: opportunityTypeEnum("opportunityType").notNull(),
   stage: stageEnum("stage").notNull(),
@@ -111,7 +116,11 @@ export type InsertOpportunity = typeof opportunities.$inferInsert;
 export const applications = pgTable("applications", {
   id: serial("id").primaryKey(),
   userId: integer("userId").notNull(),
-  opportunityId: integer("opportunityId").notNull(),
+  opportunityId: integer("opportunityId"),
+  customTitle: varchar("customTitle", { length: 255 }),
+  customOrganizer: varchar("customOrganizer", { length: 255 }),
+  customLink: varchar("customLink", { length: 500 }),
+  customDeadline: timestamp("customDeadline"),
   status: applicationStatusEnum("status").default("Applied").notNull(),
   appliedAt: timestamp("appliedAt").defaultNow().notNull(),
   notes: text("notes"),
