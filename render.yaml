@@ -5,7 +5,9 @@ services:
     plan: free
     buildCommand: npm install -g pnpm && pnpm install --no-frozen-lockfile && pnpm build
     startCommand: node dist/index.js
-    healthCheckPath: /api/trpc/system.health
+    # Use "/" — the old /api/trpc/system.health required input and returned 400,
+    # which blocked Render from promoting new deploys (site stuck on Jul 3 build).
+    healthCheckPath: /
     envVars:
       - key: NODE_ENV
         value: production
