@@ -4,6 +4,19 @@ import type { DecodedIdToken } from "firebase-admin/auth";
 
 let adminApp: admin.app.App | null = null;
 
+/** Normalize private keys pasted into Render/hosting dashboards (quotes, \n, CRLF). */
+export function normalizeFirebasePrivateKey(raw: string): string {
+  let key = raw.trim();
+  if (
+    (key.startsWith('"') && key.endsWith('"')) ||
+    (key.startsWith("'") && key.endsWith("'"))
+  ) {
+    key = key.slice(1, -1).trim();
+  }
+  key = key.replace(/\\n/g, "\n").replace(/\r\n/g, "\n");
+  return key;
+}
+
 export function getFirebaseAdmin(): admin.app.App {
   if (adminApp) return adminApp;
 
@@ -13,11 +26,18 @@ export function getFirebaseAdmin(): admin.app.App {
     );
   }
 
+  const privateKey = normalizeFirebasePrivateKey(ENV.firebasePrivateKey);
+  if (!privateKey.includes("BEGIN PRIVATE KEY")) {
+    throw new Error(
+      "[Firebase Admin] FIREBASE_PRIVATE_KEY looks invalid (missing BEGIN PRIVATE KEY). Check Render env var formatting."
+    );
+  }
+
   adminApp = admin.initializeApp({
     credential: admin.credential.cert({
       projectId: ENV.firebaseProjectId,
       clientEmail: ENV.firebaseClientEmail,
-      privateKey: ENV.firebasePrivateKey.replace(/\\n/g, "\n"),
+      privateKey,
     }),
   });
 

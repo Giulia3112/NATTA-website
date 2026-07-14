@@ -1,6 +1,6 @@
 import { createContext, useContext, type ReactNode } from "react";
 import { trpc } from "@/lib/trpc";
-import { useFirebaseAuth } from "@/contexts/AuthContext";
+import { useAuth } from "@/_core/hooks/useAuth";
 
 interface SavedOpportunitiesContextType {
   savedIds: Set<string>;
@@ -12,11 +12,13 @@ interface SavedOpportunitiesContextType {
 const SavedOpportunitiesContext = createContext<SavedOpportunitiesContextType | undefined>(undefined);
 
 export function SavedOpportunitiesProvider({ children }: { children: ReactNode }) {
-  const { firebaseUser } = useFirebaseAuth();
+  // Wait for server-confirmed session — Firebase-only would hit protected
+  // routes before auth.me upserts the user and surface UNAUTHORIZED 401s.
+  const { isAuthenticated } = useAuth();
   const utils = trpc.useUtils();
 
   const savedQuery = trpc.savedOpportunities.list.useQuery(undefined, {
-    enabled: !!firebaseUser,
+    enabled: isAuthenticated,
     staleTime: 1000 * 60,
   });
 
@@ -33,7 +35,7 @@ export function SavedOpportunitiesProvider({ children }: { children: ReactNode }
   );
 
   const toggleSaved = (id: string) => {
-    if (!firebaseUser) return;
+    if (!isAuthenticated) return;
     const numId = parseInt(id);
     if (isNaN(numId)) return;
 

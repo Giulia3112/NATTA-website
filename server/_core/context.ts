@@ -15,7 +15,12 @@ export async function createContext(
 
   try {
     user = await authenticateRequest(opts.req);
-  } catch {
+  } catch (err) {
+    // Only log when a Bearer token was sent — missing auth on public routes is normal
+    const authHeader = opts.req.headers.authorization;
+    if (authHeader?.startsWith("Bearer ")) {
+      console.error("[Auth] Request with Bearer token failed authentication:", err);
+    }
     user = null;
   }
 

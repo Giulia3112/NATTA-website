@@ -10,14 +10,20 @@ import {
   createUserWithEmailAndPassword,
   updateProfile,
 } from "firebase/auth";
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { Link, useLocation } from "wouter";
 import { useAuth } from "@/_core/hooks/useAuth";
 import { Spinner } from "@/components/ui/spinner";
 
 export default function Signup() {
   const [, setLocation] = useLocation();
-  const { isAuthenticated, loading: authLoading } = useAuth();
+  const {
+    isAuthenticated,
+    loading: authLoading,
+    serverAuthFailed,
+    error: authError,
+    logout,
+  } = useAuth();
 
   const [name, setName] = useState("");
   const [email, setEmail] = useState("");
@@ -26,10 +32,20 @@ export default function Signup() {
   const [error, setError] = useState<string | null>(null);
   const [loading, setLoading] = useState(false);
 
-  if (!authLoading && isAuthenticated) {
-    setLocation("/dashboard");
-    return null;
-  }
+  useEffect(() => {
+    if (!authLoading && isAuthenticated) {
+      setLocation("/dashboard");
+    }
+  }, [authLoading, isAuthenticated, setLocation]);
+
+  useEffect(() => {
+    if (serverAuthFailed || authError) {
+      setError(
+        "Conta criada, mas o servidor não conseguiu validar a sessão. Tente sair e entrar novamente."
+      );
+      setLoading(false);
+    }
+  }, [serverAuthFailed, authError]);
 
   const handleSignUp = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -46,10 +62,9 @@ export default function Signup() {
       if (name.trim()) {
         await updateProfile(cred.user, { displayName: name.trim() });
       }
-      setLocation("/dashboard");
+      // Redirect when useAuth confirms server session
     } catch (err: any) {
       setError(getErrorMessage(err.code));
-    } finally {
       setLoading(false);
     }
   };
@@ -60,15 +75,14 @@ export default function Signup() {
     try {
       const provider = new GoogleAuthProvider();
       await signInWithPopup(firebaseAuth, provider);
-      setLocation("/dashboard");
+      // Redirect when useAuth confirms server session
     } catch (err: any) {
       setError(getErrorMessage(err.code));
-    } finally {
       setLoading(false);
     }
   };
 
-  if (authLoading) {
+  if (authLoading || isAuthenticated) {
     return (
       <div className="min-h-screen flex items-center justify-center">
         <Spinner />
@@ -143,7 +157,21 @@ export default function Signup() {
               />
             </div>
 
-            {error && <p className="text-sm text-destructive">{error}</p>}
+            {error && (
+              <div className="space-y-2">
+                <p className="text-sm text-destructive">{error}</p>
+                {serverAuthFailed ? (
+                  <Button
+                    type="button"
+                    variant="outline"
+                    className="w-full"
+                    onClick={() => logout()}
+                  >
+                    Sair e tentar de novo
+                  </Button>
+                ) : null}
+              </div>
+            )}
 
             <Button
               type="submit"
