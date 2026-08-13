@@ -92,7 +92,7 @@ export default function Signup() {
 
   return (
     <div className="min-h-screen flex flex-col items-center bg-muted/30 px-4 pt-16 pb-8">
-      <img src="/natta-logo.png" alt="NATTA" className="h-12 mb-10" />
+      <img src="/natta-logo-blue.png" alt="NATTA" className="h-12 mb-10" />
 
       <div className="text-center mb-8 w-full max-w-md">
         <h1 className="text-4xl font-bold tracking-tight">Create Account</h1>

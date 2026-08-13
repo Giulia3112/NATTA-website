@@ -23,6 +23,13 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   const [firebaseLoading, setFirebaseLoading] = useState(true);
 
   useEffect(() => {
+    // No Firebase config → treat as logged out and stop the loading spinner
+    if (!import.meta.env.VITE_FIREBASE_API_KEY) {
+      setFirebaseUser(null);
+      setFirebaseLoading(false);
+      return;
+    }
+
     const unsubscribe = onAuthStateChanged(firebaseAuth, user => {
       setFirebaseUser(user);
       setFirebaseLoading(false);

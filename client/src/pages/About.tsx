@@ -107,24 +107,6 @@ export default function About() {
           </div>
         </div>
 
-        {/* What is a Competitive Candidate */}
-        <div className="bg-blue-50 rounded-xl p-12 border border-blue-200 mb-16">
-          <h2 className="text-3xl font-bold mb-6 text-gray-900">{t("about.competitiveTitle")}</h2>
-          <p className="text-lg text-gray-600 mb-6">
-            {t("about.competitiveIntroPart1")}
-            <strong>{t("about.competitiveIntroBold")}</strong>
-            {t("about.competitiveIntroPart2")}
-          </p>
-          <ul className="space-y-4">
-            {(["competitiveItem1", "competitiveItem2", "competitiveItem3", "competitiveItem4"] as const).map((key) => (
-              <li key={key} className="flex gap-4">
-                <span className="text-blue-600 font-bold">✓</span>
-                <span className="text-gray-600">{t(`about.${key}`)}</span>
-              </li>
-            ))}
-          </ul>
-        </div>
-
         {/* Status */}
         <div className="bg-white rounded-xl p-12 border border-gray-200 mb-16">
           <h2 className="text-3xl font-bold mb-6 text-gray-900">{t("about.statusTitle")}</h2>
@@ -150,21 +132,6 @@ export default function About() {
             <strong>{t("about.earlyAccessPart1")}</strong>
             {t("about.earlyAccessPart2")}
           </p>
-        </div>
-
-        {/* Markets We Serve */}
-        <div className="mb-16">
-          <h2 className="text-3xl font-bold mb-8 text-gray-900">{t("about.marketsTitle")}</h2>
-          <p className="text-lg text-gray-600 mb-8">{t("about.marketsBody")}</p>
-          <div className="grid md:grid-cols-4 gap-6">
-            {(["brazil", "india", "africa", "asia"] as const).map((m, i) => (
-              <div key={m} className="bg-white rounded-xl p-6 border border-gray-200 text-center">
-                <p className="text-2xl mb-2">{["🇧🇷", "🇮🇳", "🌍", "🌏"][i]}</p>
-                <h3 className="font-bold mb-2">{t(`about.${m}Name`)}</h3>
-                <p className="text-sm text-gray-600">{t(`about.${m}Desc`)}</p>
-              </div>
-            ))}
-          </div>
         </div>
 
         {/* CTA */}
