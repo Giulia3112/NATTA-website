@@ -11,7 +11,7 @@ export default function About() {
       <div className="bg-white border-b border-gray-200 sticky top-0 z-40">
         <div className="container py-4">
           <Link href="/" className="flex items-center gap-2">
-            <img src="/natta-logo.png" alt="NATTA" className="h-8" />
+            <img src="/natta-logo-black.png" alt="NATTA" className="h-8" />
           </Link>
         </div>
       </div>
