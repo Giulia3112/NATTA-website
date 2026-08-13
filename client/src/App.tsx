@@ -78,6 +78,17 @@ function Router() {
 //   to keep consistent foreground/background color across components
 // - If you want to make theme switchable, pass `switchable` ThemeProvider and use `useTheme` hook
 
+function FloatingLanguageToggle() {
+  const [location] = useLocation();
+  // Landing page has its own language switch in the header
+  if (location === "/") return null;
+  return (
+    <div className="fixed bottom-5 right-5 z-50">
+      <LanguageToggle />
+    </div>
+  );
+}
+
 function App() {
   return (
     <ErrorBoundary>
@@ -88,10 +99,7 @@ function App() {
         <TooltipProvider>
           <Toaster />
           <Router />
-          {/* Floating language toggle — visible on all pages */}
-          <div className="fixed bottom-5 right-5 z-50">
-            <LanguageToggle />
-          </div>
+          <FloatingLanguageToggle />
         </TooltipProvider>
       </ThemeProvider>
     </ErrorBoundary>

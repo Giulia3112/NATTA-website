@@ -1,5 +1,5 @@
-import { initializeApp } from "firebase/app";
-import { getAuth } from "firebase/auth";
+import { initializeApp, type FirebaseApp } from "firebase/app";
+import { getAuth, type Auth } from "firebase/auth";
 import { getAnalytics, isSupported } from "firebase/analytics";
 
 const firebaseConfig = {
@@ -12,10 +12,26 @@ const firebaseConfig = {
   measurementId: import.meta.env.VITE_FIREBASE_MEASUREMENT_ID,
 };
 
-const app = initializeApp(firebaseConfig);
-export const firebaseAuth = getAuth(app);
+const hasFirebaseConfig = Boolean(firebaseConfig.apiKey && firebaseConfig.projectId);
 
-// Analytics só funciona em ambientes com suporte (não em SSR/Node)
-isSupported().then(supported => {
-  if (supported) getAnalytics(app);
-});
+let app: FirebaseApp | null = null;
+let firebaseAuth: Auth;
+
+if (hasFirebaseConfig) {
+  app = initializeApp(firebaseConfig);
+  firebaseAuth = getAuth(app);
+  isSupported().then((supported) => {
+    if (supported && app) getAnalytics(app);
+  });
+} else {
+  console.warn(
+    "[Firebase] Missing VITE_FIREBASE_* env vars. Auth is disabled until .env is configured.",
+  );
+  // Minimal stub so the app can render without crashing
+  firebaseAuth = {
+    currentUser: null,
+    onAuthStateChanged: (_cb: unknown) => () => {},
+  } as Auth;
+}
+
+export { firebaseAuth };
