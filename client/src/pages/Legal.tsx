@@ -15,7 +15,7 @@ export default function Legal() {
       <div className="bg-white border-b border-gray-200">
         <div className="container py-4 flex items-center gap-3">
           <Link href="/">
-            <img src="/natta-logo.png" alt="NATTA" className="h-8 cursor-pointer" />
+            <img src="/natta-logo-black.png" alt="NATTA" className="h-8 cursor-pointer" />
           </Link>
         </div>
       </div>
