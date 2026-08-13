@@ -106,8 +106,8 @@ export default function OpportunityDetail() {
             <ArrowLeft className="w-5 h-5" />
             <span className="text-sm font-medium">{t("opportunityDetail.back")}</span>
           </Link>
-          <Link href="/" className="flex items-center gap-2">
-            <img src="/natta-logo.png" alt="NATTA" className="h-8" />
+          <Link href="/opportunities" className="flex items-center gap-2">
+            <img src="/natta-logo-blue.png" alt="NATTA" className="h-8" />
           </Link>
           <div className="flex items-center gap-2">
             <button onClick={handleSave} className="p-2 hover:bg-red-50 rounded-lg transition-all duration-300 ease-in-out">

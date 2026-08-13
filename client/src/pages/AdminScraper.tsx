@@ -268,8 +268,8 @@ export default function AdminScraper() {
       {/* Header */}
       <header className="sticky top-0 z-40 backdrop-blur-lg bg-white/80 border-b border-gray-200">
         <div className="container mx-auto flex items-center justify-between py-4">
-          <Link href="/">
-            <img src="/natta-logo.png" alt="NATTA" className="h-8" />
+          <Link href="/opportunities">
+            <img src="/natta-logo-blue.png" alt="NATTA" className="h-8" />
           </Link>
           <nav className="flex items-center gap-6">
             <Link href="/opportunities" className="text-gray-700 hover:text-primary transition-colors">Oportunidades</Link>
